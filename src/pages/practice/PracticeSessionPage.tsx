@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { QuestionPrompt } from "@/components/practice/QuestionPrompt";
 import { useToast } from "@/components/ui/Toast";
 import {
   getPracticeQuestions,
@@ -199,8 +200,7 @@ export function PracticeSessionPage() {
           <p role="status" style={{ fontSize: "var(--text-sm)", color: "var(--color-warning)" }}>Response recorded. This question needs self-review rather than automatic grading.</p>
         )}
         {hasSubmittedAnswer && explanation && (
-          <p style={{ fontSize: "var(--text-sm)", color: "var(--text-secondary)" }}>{explanation}</p>
-        )}
+<QuestionPrompt content={current.question.prompt} />        )}
 
         <div className="cluster" style={{ justifyContent: "flex-end", gap: "var(--space-3)" }}>
           {!hasSubmittedAnswer ? (

@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/app/providers/AuthProvider";
+import { QuestionPrompt } from "@/components/practice/QuestionPrompt";
 import { getMyProfile } from "@/services/academic/academicService";
 import { getCourseOfferingsForContext, listMyEnrollments } from "@/services/courses/coursesService";
 import {
@@ -173,8 +174,7 @@ export function QuizPage() {
         <Badge tone="accent">{answers.length} answered</Badge>
       </div>
       <GlassCard className="stack" style={{ gap: "var(--space-4)" }}>
-        <p style={{ fontSize: "var(--text-lg)", color: "var(--text-primary)", margin: 0 }}>{current.question.prompt}</p>
-        {isChoiceQuestion ? (
+<QuestionPrompt content={current.question.prompt} />        {isChoiceQuestion ? (
           <div className="stack" style={{ gap: "var(--space-2)" }}>
             {current.options.map((option) => (
               <button key={option.id} type="button" onClick={() => setSelectedOptionId(option.id)} className="cluster" style={{ justifyContent: "flex-start", padding: "var(--space-3) var(--space-4)", borderRadius: "var(--radius-md)", border: `1px solid ${selectedOptionId === option.id ? "var(--accent-cyan)" : "var(--border-glass)"}`, background: selectedOptionId === option.id ? "rgba(0, 229, 255, 0.08)" : "var(--bg-surface-secondary)", color: "var(--text-primary)", textAlign: "left" }}>
