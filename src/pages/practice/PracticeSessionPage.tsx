@@ -147,8 +147,7 @@ export function PracticeSessionPage() {
       </div>
 
       <GlassCard className="stack" style={{ gap: "var(--space-5)" }}>
-        <p style={{ fontSize: "var(--text-lg)", color: "var(--text-primary)" }}>{current.question.prompt}</p>
-
+<QuestionPrompt content={current.question.prompt} />
         {isMultipleChoice ? (
           <div className="stack" style={{ gap: "var(--space-2)" }}>
             {current.options.map((opt) => {
@@ -199,8 +198,20 @@ export function PracticeSessionPage() {
         {hasSubmittedAnswer && isCorrect === null && (
           <p role="status" style={{ fontSize: "var(--text-sm)", color: "var(--color-warning)" }}>Response recorded. This question needs self-review rather than automatic grading.</p>
         )}
-        {hasSubmittedAnswer && explanation && (
-<QuestionPrompt content={current.question.prompt} />        )}
+{hasSubmittedAnswer && explanation && (
+  <div
+    style={{
+      padding: "var(--space-3)",
+      borderRadius: "var(--radius-md)",
+      background: "var(--bg-surface-secondary)",
+      color: "var(--text-secondary)",
+      lineHeight: 1.7,
+    }}
+  >
+    <strong>Explanation</strong>
+    <p>{explanation}</p>
+  </div>
+)}
 
         <div className="cluster" style={{ justifyContent: "flex-end", gap: "var(--space-3)" }}>
           {!hasSubmittedAnswer ? (
