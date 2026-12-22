@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/app/providers/AuthProvider";
+import { QuestionPrompt } from "@/components/practice/QuestionPrompt";
 import { getMyProfile } from "@/services/academic/academicService";
 import { getCourseOfferingsForContext, listMyEnrollments, getCourseTopics } from "@/services/courses/coursesService";
 import { getPublishedPastQuestions } from "@/services/questions/pastQuestionsService";
@@ -131,8 +132,7 @@ export function PastQuestionsPage() {
                   <Badge tone="neutral">{pq.session_label}</Badge>
                   {pq.semester_label && <Badge tone="neutral">{pq.semester_label}</Badge>}
                 </div>
-                <p style={{ color: "var(--text-primary)" }}>{pq.prompt}</p>
-                {pq.options && (
+<QuestionPrompt content={pq.prompt} />                {pq.options && (
                   <div className="stack" style={{ gap: "var(--space-1)" }}>
                     {pq.options.map((opt, i) => (
                       <div
