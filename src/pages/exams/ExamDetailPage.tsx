@@ -5,6 +5,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Badge } from "@/components/ui/Badge";
+import { QuestionPrompt } from "@/components/practice/QuestionPrompt";
 import { SkeletonText } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -222,9 +223,14 @@ export function ExamDetailPage() {
           const answer = answers[eq.question_id];
           return (
             <GlassCard key={eq.question_id} id={`exam-question-${eq.question_id}`} className="stack" style={{ gap: "var(--space-3)", scrollMarginTop: "var(--space-6)" }}>
-              <p style={{ color: "var(--text-primary)" }}>
-                {i + 1}. {eq.question.prompt}
-              </p>
+<div className="cluster" style={{ alignItems: "flex-start", gap: "var(--space-2)" }}>
+  <span style={{ color: "var(--text-primary)", flexShrink: 0 }}>
+    {i + 1}.
+  </span>
+  <div style={{ flex: 1, minWidth: 0 }}>
+    <QuestionPrompt content={eq.question.prompt} />
+  </div>
+</div>
               {isMcq ? (
                 <div className="stack" style={{ gap: "var(--space-2)" }}>
                   {eq.options.map((opt) => (
