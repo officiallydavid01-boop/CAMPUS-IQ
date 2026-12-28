@@ -65,14 +65,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Keep the callback synchronous. Role loading is started in the
     // background and never awaited while Supabase holds its auth lock.
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!isMounted) return;
-      authEventSeen = true;
-      setSession(nextSession);
-      setUser(nextSession?.user ?? null);
-      setIsLoading(Boolean(nextSession?.user));
-      void loadRoles(nextSession?.user?.id, true);
-    });
+
+const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+  if (!isMounted) return;
+
+  authEventSeen = true;
+
+  setSession(nextSession);
+  setUser(nextSession?.user ?? null);
+
+  // Token refresh must never unmount the active application.
+  if (event === "TOKEN_REFRESHED") return;
+
+  // Only block the interface during initial authentication
+  // and a genuine new sign-in.
+  const shouldBlockApp =
+    event === "INITIAL_SESSION" || event === "SIGNED_IN";
+
+  setIsLoading(shouldBlockApp);
+
+  void loadRoles(nextSession?.user?.id, shouldBlockApp);
+});
+
 
     void supabase.auth.getSession()
       .then(({ data, error }) => {
