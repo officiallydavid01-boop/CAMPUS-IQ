@@ -145,3 +145,52 @@ export async function getQuestionExplanation(questionId: string): Promise<string
   if (error) throw error;
   return data;
 }
+
+export async function getPracticeQuestionsByIds(
+  questionIds: string[]
+): Promise<PracticeQuestion[]> {
+  if (questionIds.length === 0) return [];
+
+  const { data: questions, error } = await supabase
+    .from("questions_public")
+    .select("*")
+    .in("id", questionIds);
+
+  if (error) throw error;
+
+  const { data: options, error: optionsError } = await supabase
+    .from("question_options_public")
+    .select("*")
+    .in("question_id", questionIds);
+
+  if (optionsError) throw optionsError;
+
+  const questionMap = new Map(
+    (questions ?? []).map((question) => [question.id, question])
+  );
+
+  // Preserve the exact order saved when the session began.
+  return questionIds
+    .map((id) => questionMap.get(id))
+    .filter((question): question is NonNullable<typeof question> => Boolean(question))
+    .map((question) => ({
+      question,
+      options: (options ?? [])
+        .filter((option) => option.question_id === question.id)
+        .sort((a, b) => a.display_order - b.display_order),
+    }));
+}
+
+export async function getPracticeSessionAnswers(
+  sessionId: string
+) {
+  const { data, error } = await supabase
+    .from("practice_answers")
+    .select(
+      "id, practice_session_id, question_id, selected_option_id, answer_text, is_correct, response_time_ms, answered_at"
+    )
+    .eq("practice_session_id", sessionId);
+
+  if (error) throw error;
+  return data ?? [];
+}

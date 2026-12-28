@@ -8,13 +8,17 @@ import { SkeletonText } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { QuestionPrompt } from "@/components/practice/QuestionPrompt";
 import { useToast } from "@/components/ui/Toast";
+
 import {
   getPracticeQuestions,
+  getPracticeQuestionsByIds,
+  getPracticeSessionAnswers,
   submitPracticeAnswer,
   endPracticeSession,
   getQuestionExplanation,
   type PracticeQuestion,
 } from "@/services/practice/practiceService";
+
 import { supabase } from "@/services/supabase/client";
 import { ROUTES } from "@/app/router/routes";
 import type { PracticeSession } from "@/types/database.types";
@@ -42,29 +46,126 @@ export function PracticeSessionPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [startedAt, setStartedAt] = useState<number>(Date.now());
 
-  useEffect(() => {
-    if (!id) return;
-    (async () => {
-      try {
-        const { data: sessionRow, error } = await supabase.from("practice_sessions").select("*").eq("id", id).single();
-        if (error) throw error;
-        setSession(sessionRow);
-        const qs = await getPracticeQuestions({
+  
+useEffect(() => {
+  if (!id) return;
+
+  let cancelled = false;
+
+  (async () => {
+    try {
+      const { data: sessionRow, error } = await supabase
+        .from("practice_sessions")
+        .select("*")
+        .eq("id", id)
+        .single();
+
+      if (error) throw error;
+      if (cancelled) return;
+
+      if (sessionRow.ended_at) {
+        navigate(ROUTES.practice);
+        return;
+      }
+
+      setSession(sessionRow);
+
+      const storageKey = `campusiq:practice-session:${id}:question-ids`;
+
+      let questionIds: string[] = [];
+
+      const savedIds = localStorage.getItem(storageKey);
+
+      if (savedIds) {
+        try {
+          const parsed = JSON.parse(savedIds);
+          if (Array.isArray(parsed) && parsed.every((value) => typeof value === "string")) {
+            questionIds = parsed;
+          }
+        } catch {
+          localStorage.removeItem(storageKey);
+        }
+      }
+
+      let qs: PracticeQuestion[];
+
+      if (questionIds.length > 0) {
+        qs = await getPracticeQuestionsByIds(questionIds);
+      } else {
+        qs = await getPracticeQuestions({
           courseId: sessionRow.course_id ?? undefined,
-          topicId: sessionRow.mode === "topic" ? sessionRow.topic_id ?? undefined : undefined,
+          topicId: sessionRow.mode === "topic"
+            ? sessionRow.topic_id ?? undefined
+            : undefined,
           count: 10,
           mode: sessionRow.mode,
           studentId: sessionRow.student_id,
         });
-        setQuestions(qs);
-      } catch {
-        showToast("Couldn't load practice questions.", "error");
-      } finally {
+
+        questionIds = qs.map((item) => item.question.id);
+
+        if (questionIds.length > 0) {
+          localStorage.setItem(storageKey, JSON.stringify(questionIds));
+        }
+      }
+
+      if (cancelled) return;
+
+      const savedAnswers = await getPracticeSessionAnswers(id);
+      if (cancelled) return;
+
+      const answeredIds = new Set(
+        savedAnswers.map((answer) => answer.question_id)
+      );
+
+      const firstUnanswered = qs.findIndex(
+        (item) => !answeredIds.has(item.question.id)
+      );
+
+      const resumeIndex = firstUnanswered === -1
+        ? Math.max(0, qs.length - 1)
+        : firstUnanswered;
+
+      setQuestions(qs);
+      setIndex(resumeIndex);
+
+      // If every question has already been answered, restore the
+      // final answer so the student can finish the session normally.
+      if (qs.length > 0 && firstUnanswered === -1) {
+        const lastQuestion = qs[resumeIndex];
+        const lastAnswer = savedAnswers.find(
+          (answer) => answer.question_id === lastQuestion.question.id
+        );
+
+        if (lastAnswer) {
+          setSelectedOptionId(lastAnswer.selected_option_id);
+          setAnswerText(lastAnswer.answer_text ?? "");
+          setIsCorrect(lastAnswer.is_correct);
+          setHasSubmittedAnswer(true);
+
+          const savedExplanation = await getQuestionExplanation(
+            lastQuestion.question.id
+          );
+
+          if (!cancelled) setExplanation(savedExplanation);
+        }
+      }
+    } catch (error) {
+      console.error("Practice session recovery failed:", error);
+      showToast("Couldn't restore your practice session. Please try again.", "error");
+    } finally {
+      if (!cancelled) {
         setIsLoading(false);
         setStartedAt(Date.now());
       }
-    })();
-  }, [id, showToast]);
+    }
+  })();
+
+  return () => {
+    cancelled = true;
+  };
+}, [id, navigate, showToast]);
+
 
   const current = questions[index];
   const isMultipleChoice = current?.question.question_type === "multiple_choice" || current?.question.question_type === "true_false";
@@ -88,9 +189,37 @@ export function PracticeSessionPage() {
           // Non-critical — the answer already submitted successfully;
           // just show no explanation rather than an error toast.
         });
-    } catch {
-      showToast("Couldn't submit that answer.", "error");
-    } finally {
+
+} catch (error) {
+  console.error("Practice answer submission failed:", error);
+
+  // The server may have saved the answer even if the response
+  // was interrupted. Check before allowing another submission.
+  try {
+    const savedAnswers = await getPracticeSessionAnswers(session.id);
+    const savedAnswer = savedAnswers.find(
+      (answer) => answer.question_id === current.question.id
+    );
+
+    if (savedAnswer) {
+      setSelectedOptionId(savedAnswer.selected_option_id);
+      setAnswerText(savedAnswer.answer_text ?? "");
+      setIsCorrect(savedAnswer.is_correct);
+      setHasSubmittedAnswer(true);
+
+      const savedExplanation = await getQuestionExplanation(
+        current.question.id
+      );
+      setExplanation(savedExplanation);
+      return;
+    }
+  } catch (recoveryError) {
+    console.error("Answer recovery failed:", recoveryError);
+  }
+
+  showToast("Couldn't submit that answer. Please try again.", "error");
+} finally {
+
       setIsSubmitting(false);
     }
   }
